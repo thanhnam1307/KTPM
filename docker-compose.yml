@@ -1,0 +1,104 @@
+services:
+  auth-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    command: uvicorn services.auth_service.main:app --host 0.0.0.0 --port 8001
+    ports:
+      - "8001:8001"
+    environment:
+      AUTH_DB_PATH: /app/data/auth.db
+      NOTIFICATION_SERVICE_URL: http://notification-service:8005
+    volumes:
+      - auth_data:/app/data
+
+  book-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    command: uvicorn services.book_service.main:app --host 0.0.0.0 --port 8002
+    ports:
+      - "8002:8002"
+    environment:
+      BOOK_DB_PATH: /app/data/books.db
+    volumes:
+      - book_data:/app/data
+
+  order-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    command: uvicorn services.order_service.main:app --host 0.0.0.0 --port 8003
+    ports:
+      - "8003:8003"
+    environment:
+      ORDER_DB_PATH: /app/data/orders.db
+      BOOK_SERVICE_URL: http://book-service:8002
+      PAYMENT_SERVICE_URL: http://payment-service:8004
+      NOTIFICATION_SERVICE_URL: http://notification-service:8005
+    depends_on:
+      - book-service
+      - payment-service
+      - notification-service
+    volumes:
+      - order_data:/app/data
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    command: uvicorn services.payment_service.main:app --host 0.0.0.0 --port 8004
+    ports:
+      - "8004:8004"
+    environment:
+      PAYMENT_DB_PATH: /app/data/payments.db
+    volumes:
+      - payment_data:/app/data
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    command: uvicorn services.notification_service.main:app --host 0.0.0.0 --port 8005
+    ports:
+      - "8005:8005"
+    environment:
+      NOTIFICATION_DB_PATH: /app/data/notifications.db
+    volumes:
+      - notification_data:/app/data
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    command: uvicorn services.api_gateway.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:8001
+      BOOK_SERVICE_URL: http://book-service:8002
+      ORDER_SERVICE_URL: http://order-service:8003
+      PAYMENT_SERVICE_URL: http://payment-service:8004
+      NOTIFICATION_SERVICE_URL: http://notification-service:8005
+    depends_on:
+      - auth-service
+      - book-service
+      - order-service
+      - payment-service
+      - notification-service
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      - api-gateway
+
+volumes:
+  auth_data:
+  book_data:
+  order_data:
+  payment_data:
+  notification_data:
